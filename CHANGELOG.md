@@ -7,6 +7,13 @@
   stored on disk. In non-interactive mode, provide it via
   `KISIAC_SUDO_PASSWORD`. This requires sudo credential caching to be enabled.
 
+## [2.4.2](https://github.com/kisiac/kisiac/compare/v2.4.1...v2.4.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* simplify and improve code for user hook handling and clean up logging ([#49](https://github.com/kisiac/kisiac/issues/49)) ([5d24e17](https://github.com/kisiac/kisiac/commit/5d24e177e6579036cad58eb68c029a315ebb8f93))
+
 ## [2.4.1](https://github.com/kisiac/kisiac/compare/v2.4.0...v2.4.1) (2026-11-16)
 
 

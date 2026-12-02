@@ -3,6 +3,7 @@ import sys
 from collections.abc import Callable
 from functools import partial
 from itertools import chain
+from pathlib import Path
 
 from kisiac import users
 from kisiac.common import (
@@ -14,6 +15,7 @@ from kisiac.common import (
     log_msg,
     multiline_input,
     provide_password,
+    read_stdin_and_return_to_interactive,
     run_cmd,
 )
 from kisiac.config import Config
@@ -25,17 +27,15 @@ from kisiac.system_packages import update_system_packages
 from kisiac.zfs import update_zfs
 
 
-def setup_config() -> None:
+def setup_config(tty=Path("/dev/tty")) -> None:
     if GlobalSettings.get_instance().non_interactive:
-        content = sys.stdin.read()
+        content = read_stdin_and_return_to_interactive()
     else:
         content = multiline_input(
             "Paste the initial configuration (YAML format), including the repo key."
         )
-    # ensure that stdin is open again for the sudo prompt to work
-    with open("/dev/tty") as tty:
-        sys.stdin = tty
-        HostAgnosticPath("/etc/kisiac.yaml", sudo=True).write_text(content)
+
+    HostAgnosticPath("/etc/kisiac.yaml", sudo=True).write_text(content)
 
 
 def update_host(host: str) -> None:
@@ -103,9 +103,9 @@ def run_update_hooks(
                     f"Running update hook for user {user.username}", hook, host=host
                 )
                 run_cmd(
-                    ["sudo", "-u", user.username, "-i", *shlex.split(hook)],
+                    shlex.split(hook),
                     host=host,
-                    sudo=True,
+                    user=user.username,
                 )
 
 

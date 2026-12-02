@@ -125,7 +125,7 @@ def log_msg(*msgs: Any, host: str | None = None) -> None:
     print(" ".join(map(str, ann_msgs)), file=sys.stderr)
 
 
-def cmd_to_str(*cmds: Sequence[str]) -> str:
+def cmd_to_str(*cmds: Sequence[str | Path]) -> str:
     return "\n".join(" ".join(map(str, cmd)) for cmd in cmds)
 
 
@@ -135,6 +135,7 @@ def run_cmd(
     host: str = "localhost",
     env: dict[str, Any] | None = None,
     sudo: bool = False,
+    user: str | None = None,
     user_error: bool = True,
     user_error_msg: str = "",
     check: bool = True,
@@ -153,6 +154,11 @@ def run_cmd(
 
     postprocesed_cmd: Sequence[str] = list(map(fmt_cmd_item, cmd))
     prompt_for_sudo = False
+
+    if user is not None:
+        cmd = ["sudo", "-u", user, shlex.join(map(str, cmd))]
+        sudo = True
+
     if sudo:
         from kisiac.runtime_settings import GlobalSettings, SudoMode
 
@@ -193,7 +199,7 @@ def run_cmd(
             ]
         else:
             postprocesed_cmd = ["ssh", host, f"{' '.join(postprocesed_cmd)}"]
-    log_msg("Running command", cmd_to_str(postprocesed_cmd), host=host)
+    log_msg("Running command", cmd_to_str(cmd), host=host)
     try:
         result = sp.run(
             postprocesed_cmd,

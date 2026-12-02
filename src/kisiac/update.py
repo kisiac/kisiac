@@ -103,9 +103,9 @@ def run_update_hooks(
                     f"Running update hook for user {user.username}", hook, host=host
                 )
                 run_cmd(
-                    ["sudo", "-u", user.username, "-i", *shlex.split(hook)],
+                    shlex.split(hook),
                     host=host,
-                    sudo=True,
+                    user=user.username,
                 )
 
 

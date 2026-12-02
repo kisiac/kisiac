@@ -116,7 +116,7 @@ def read_stdin_and_return_to_interactive() -> str:
     # ensure that stdin is open again for the sudo prompt to work
     tty = Path("/dev/tty")
     if tty.exists():
-        with open("/dev/tty") as tty_fd:
+        with open(tty) as tty_fd:
             sys.stdin = tty_fd
 
     return content

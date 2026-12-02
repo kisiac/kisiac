@@ -110,6 +110,18 @@ def provide_password(msg: str, envvar: str | None = None, confirm: bool = True) 
             return response["password"]
 
 
+def read_stdin_and_return_to_interactive() -> str:
+    content = sys.stdin.read()
+
+    # ensure that stdin is open again for the sudo prompt to work
+    tty = Path("/dev/tty")
+    if tty.exists():
+        with open("/dev/tty") as tty_fd:
+            sys.stdin = tty_fd
+
+    return content
+
+
 def exists_cmd(cmd: str, host: str, sudo: bool) -> bool:
     try:
         run_cmd(["which", cmd], host=host, sudo=sudo, user_error=False)

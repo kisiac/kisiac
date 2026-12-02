@@ -15,6 +15,7 @@ from kisiac.common import (
     log_msg,
     multiline_input,
     provide_password,
+    read_stdin_and_return_to_interactive,
     run_cmd,
 )
 from kisiac.config import Config
@@ -28,16 +29,13 @@ from kisiac.zfs import update_zfs
 
 def setup_config(tty=Path("/dev/tty")) -> None:
     if GlobalSettings.get_instance().non_interactive:
-        content = sys.stdin.read()
+        content = read_stdin_and_return_to_interactive()
     else:
         content = multiline_input(
             "Paste the initial configuration (YAML format), including the repo key."
         )
-    # ensure that stdin is open again for the sudo prompt to work
-    if tty.exists():
-        with open("/dev/tty") as tty_fd:
-            sys.stdin = tty_fd
-            HostAgnosticPath("/etc/kisiac.yaml", sudo=True).write_text(content)
+
+    HostAgnosticPath("/etc/kisiac.yaml", sudo=True).write_text(content)
 
 
 def update_host(host: str) -> None:

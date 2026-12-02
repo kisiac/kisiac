@@ -114,10 +114,13 @@ def read_stdin_and_return_to_interactive() -> str:
     content = sys.stdin.read()
 
     # ensure that stdin is open again for the sudo prompt to work
-    tty = Path("/dev/tty")
-    if tty.exists():
-        with open(tty) as tty_fd:
-            sys.stdin = tty_fd
+    try:
+        with open("/dev/tty") as tty:
+            sys.stdin = tty
+    except OSError:
+        # No controlling terminal - keep original stdin
+        # as there is no way to prompt the user anyway.
+        pass
 
     return content
 

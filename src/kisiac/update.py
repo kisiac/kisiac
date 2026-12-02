@@ -110,6 +110,8 @@ def run_update_hooks(
 
 
 def update_encryptions(host: str) -> None:
+    # TODO: remove existing luks devices if they are no longer in the config
+    # (after confirming with the user)
     desired = Config.get_instance().encryption
     current = EncryptionSetup.from_system(host=host, desired=desired)
 

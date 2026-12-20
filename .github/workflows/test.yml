@@ -18,11 +18,23 @@ jobs:
       - run: pixi run lint
       - run: pixi run typecheck
   test:
-    runs-on: ubuntu-24.04 # fake block device setup fails with ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       KISIAC_ENCRYPTION_PASSWORD: "dummypassword"
     steps:
       - uses: actions/checkout@v4
+      - name: fake block device
+        run: |
+          config=.test/repo/infrastructure/all/hosts/all/kisiac.yaml
+          # Prevent allocated loop numbers from being substituted again.
+          sed -i -E 's|/dev/loop([0-7])\b|/dev/kisiac-test-loop\1|g' "$config"
+          for i in {0..7}; do
+            image="$RUNNER_TEMP/kisiac-zeroes$i"
+            head -c 209715200 /dev/zero > "$image" # 200 MB
+            device="$(sudo losetup --find --show "$image")"
+            sudo blockdev --getsize64 "$device"
+            sed -i "s|/dev/kisiac-test-loop$i\\b|$device|g" "$config"
+          done
       - name: setup test data
         run: |
           cd .test/repo
@@ -47,15 +59,6 @@ jobs:
           repo: .test/repo
           infrastructure_name: test-infra
           EOF
-      - name: fake block device
-        run: |
-          for i in {0..7}; do
-            # Create a fake block device
-            head -c 209715200 /dev/zero > /tmp/zeroes$i # 200 MB
-            # Use it as a block device
-            sudo losetup /dev/loop$i /tmp/zeroes$i
-            sudo blockdev --getsize64 /dev/loop$i
-          done
       - name: update-hosts first run
         shell: pixi run bash -e {0}
         run: |

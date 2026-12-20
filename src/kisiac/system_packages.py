@@ -1,9 +1,9 @@
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import groupby
-from typing import Iterable
 
 from kisiac.commands import exists_cmd, run_cmd
 from kisiac.common import check_type
@@ -47,8 +47,8 @@ class SystemPackage:
     repo: str | None = None
 
     @classmethod
-    def names(cls, pkgs: Iterable["SystemPackage"]) -> list[str]:
-        return [pkg.name for pkg in pkgs]
+    def names(cls, pkgs: Iterable["SystemPackage"]) -> Iterable[str]:
+        return (pkg.name for pkg in pkgs)
 
 
 def parse_software_spec(spec: str):
@@ -114,9 +114,20 @@ def update_system_packages(host: str) -> None:
             sudo=True,
             host=host,
         )
-        for repo, repo_pkgs  in groupby(pkgs, key=lambda x: x.repo):
+        for repo, repo_pkgs in groupby(pkgs, key=lambda x: x.repo):
             repo = [repo] if repo else []
-            run_cmd(["flatpak", "install", "--or-update", "-y", *repo, *SystemPackage.names(repo_pkgs)], sudo=True, host=host)
+            run_cmd(
+                [
+                    "flatpak",
+                    "install",
+                    "--or-update",
+                    "-y",
+                    *repo,
+                    *SystemPackage.names(repo_pkgs),
+                ],
+                sudo=True,
+                host=host,
+            )
 
     if pkgs := software_to_remove.get(PackageSystem.APT):
         run_cmd(
@@ -129,4 +140,8 @@ def update_system_packages(host: str) -> None:
         run_cmd(["snap", "remove", *SystemPackage.names(pkgs)], sudo=True, host=host)
 
     if pkgs := software_to_remove.get(PackageSystem.FLATPAK):
-        run_cmd(["flatpak", "uninstall", "-y", *SystemPackage.names(pkgs)], sudo=True, host=host)
+        run_cmd(
+            ["flatpak", "uninstall", "-y", *SystemPackage.names(pkgs)],
+            sudo=True,
+            host=host,
+        )

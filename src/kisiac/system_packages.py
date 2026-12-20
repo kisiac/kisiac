@@ -3,6 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import groupby
+from typing import Iterable
 
 from kisiac.commands import exists_cmd, run_cmd
 from kisiac.common import check_type
@@ -46,7 +47,7 @@ class SystemPackage:
     repo: str | None = None
 
     @classmethod
-    def names(cls, pkgs: list["SystemPackage"]) -> list[str]:
+    def names(cls, pkgs: Iterable["SystemPackage"]) -> list[str]:
         return [pkg.name for pkg in pkgs]
 
 
@@ -113,7 +114,7 @@ def update_system_packages(host: str) -> None:
             sudo=True,
             host=host,
         )
-        for repo, repo_pkgs in groupby(pkgs, key=lambda x: x.repo):
+        for repo, repo_pkgs  in groupby(pkgs, key=lambda x: x.repo):
             repo = [repo] if repo else []
             run_cmd(["flatpak", "install", "--or-update", "-y", *repo, *SystemPackage.names(repo_pkgs)], sudo=True, host=host)
 

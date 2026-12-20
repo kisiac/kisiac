@@ -109,7 +109,7 @@ def update_system_packages(host: str) -> None:
             sudo=True,
             host=host,
         )
-        run_cmd(["flatpak", "install", "-y", *pkgs], sudo=True, host=host)
+        run_cmd(["flatpak", "install", "--or-update", "-y", *pkgs], sudo=True, host=host)
 
     if pkgs := software_to_remove.get(PackageSystem.APT):
         run_cmd(

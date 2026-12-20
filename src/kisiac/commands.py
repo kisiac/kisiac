@@ -104,6 +104,7 @@ class _ShellScriptFormatter(_CommandFormatter):
     def remote_command(
         self, host: str, cmd: Sequence[str], sudo: bool, prompt_for_sudo: bool
     ) -> Sequence[str]:
+        # The shared interface supplies sudo flags, but cmd is already wrapped.
         return ["ssh", host, shlex.join(cmd)]
 
 

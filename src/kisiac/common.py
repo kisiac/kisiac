@@ -1,5 +1,4 @@
 import os
-import shlex
 import subprocess as sp
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -10,8 +9,6 @@ from typing import Any, Self
 import inquirer
 
 cache = Path("~/.cache/kisiac").expanduser()
-_sudo_passwords: dict[str, str] = {}
-_sudo_auth_error = "\nkisiac: sudo authentication failed\n"
 
 
 class UserSet(StrEnum):
@@ -125,128 +122,11 @@ def read_stdin_and_return_to_interactive() -> str:
     return content
 
 
-def exists_cmd(cmd: str, host: str, sudo: bool) -> bool:
-    try:
-        run_cmd(["which", cmd], host=host, sudo=sudo, user_error=False)
-        return True
-    except sp.CalledProcessError:
-        return False
-
-
 def log_msg(*msgs: Any, host: str | None = None) -> None:
     ann_msgs = list(msgs)
     if host is not None:
         ann_msgs = [f"[{host}]", *msgs]
     print(" ".join(map(str, ann_msgs)), file=sys.stderr)
-
-
-def cmd_to_str(*cmds: Sequence[str | Path]) -> str:
-    return "\n".join(" ".join(map(str, cmd)) for cmd in cmds)
-
-
-def run_cmd(
-    cmd: Sequence[str | Path],
-    input: str | None = None,
-    host: str = "localhost",
-    env: dict[str, Any] | None = None,
-    sudo: bool = False,
-    user: str | None = None,
-    user_error: bool = True,
-    user_error_msg: str = "",
-    check: bool = True,
-) -> sp.CompletedProcess[str]:
-    """Run a system command using subprocess.run and check for errors."""
-
-    def fmt_cmd_item(item: str | Path) -> str:
-        str_item = str(item)
-        if " " in str_item or "\t" in str_item:
-            if '"' in str_item:
-                raise UserError(
-                    f'command item {str_item} contains "-characters. This is currently not supported.'
-                )
-            str_item = f'"{str_item}"'
-        return str_item
-
-    postprocesed_cmd: Sequence[str] = list(map(fmt_cmd_item, cmd))
-    prompt_for_sudo = False
-
-    if user is not None:
-        cmd = ["sudo", "-u", user, shlex.join(map(str, cmd))]
-        sudo = True
-
-    if sudo:
-        from kisiac.runtime_settings import GlobalSettings, SudoMode
-
-        prompt_for_sudo = GlobalSettings.get_instance().sudo_mode == SudoMode.prompt
-
-    if prompt_for_sudo:
-        if host not in _sudo_passwords:
-            password = provide_password(
-                f"Provide sudo password for {host}.", confirm=False
-            )
-            if "\n" in password or "\r" in password:
-                raise UserError("Sudo passwords cannot contain newline characters.")
-            _sudo_passwords[host] = password
-        input = f"{_sudo_passwords[host]}\n{input or ''}"
-        postprocesed_cmd = [
-            "bash",
-            "-c",
-            (
-                'IFS= read -r password; printf "%s\\n" "$password" | '
-                'sudo -S -p "" -v || '
-                r'{ printf "\nkisiac: sudo authentication failed\n" >&2; exit 125; }; '
-                "unset password; "
-                'sudo -n bash -c "$1"; exit $?'
-            ),
-            "--",
-            " ".join(postprocesed_cmd),
-        ]
-        if host != "localhost":
-            postprocesed_cmd = ["ssh", host, shlex.join(postprocesed_cmd)]
-    elif sudo:
-        postprocesed_cmd = ["sudo", "bash", "-c", f"{' '.join(postprocesed_cmd)}"]
-    if host != "localhost" and not prompt_for_sudo:
-        if sudo:
-            postprocesed_cmd = [
-                "ssh",
-                host,
-                f"sudo bash -c '{' '.join(postprocesed_cmd)}'",
-            ]
-        else:
-            postprocesed_cmd = ["ssh", host, f"{' '.join(postprocesed_cmd)}"]
-    log_msg("Running command", cmd_to_str(cmd), host=host)
-    try:
-        result = sp.run(
-            postprocesed_cmd,
-            check=check and not prompt_for_sudo,
-            text=True,
-            capture_output=True,
-            input=input,
-            env=env,
-        )
-        if prompt_for_sudo:
-            if result.returncode == 125 and result.stderr.endswith(_sudo_auth_error):
-                del _sudo_passwords[host]
-                detail = result.stderr.removesuffix(_sudo_auth_error).strip()
-                raise UserError(
-                    f"Sudo authentication failed on {host}"
-                    f"{': ' + detail if detail else '.'}"
-                )
-            if check:
-                result.check_returncode()
-        return result
-    except sp.CalledProcessError as e:
-        if user_error:
-            if user_error_msg:
-                user_error_msg += ": "
-            err = e.stderr
-            if not err:
-                err = e.stdout
-            raise UserError(
-                f"{user_error_msg}Error occurred while running command '{' '.join(postprocesed_cmd)}': {err}"
-            ) from e
-        else:
-            raise
 
 
 class UserError(Exception):
@@ -355,6 +235,8 @@ class HostAgnosticPath:
     def _run_cmd(
         self, cmd: Sequence[str], input: str | None = None, user_error: bool = True
     ) -> sp.CompletedProcess[str]:
+        from kisiac.commands import run_cmd
+
         return run_cmd(
             cmd,
             input=input,

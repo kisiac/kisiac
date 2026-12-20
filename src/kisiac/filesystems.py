@@ -9,7 +9,8 @@ from typing import Any, ClassVar, Self
 
 from pyfstab import Fstab
 
-from kisiac.common import HostAgnosticPath, UserError, confirm_action, run_cmd
+from kisiac.commands import run_cmd
+from kisiac.common import HostAgnosticPath, UserError, confirm_action
 from kisiac.config import Config, Filesystem, UserSet
 
 blkid_attrs_re = re.compile(r'(?P<attr>[A-Z]+)="(?P<value>\S+)"')

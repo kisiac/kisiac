@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Self
 
-from kisiac.common import UserError, check_type, run_cmd
+from kisiac.commands import run_cmd
+from kisiac.common import UserError, check_type
 
 
 @dataclass(frozen=True)

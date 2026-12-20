@@ -1,4 +1,3 @@
-import shlex
 import sys
 from collections.abc import Callable
 from functools import partial
@@ -6,17 +5,16 @@ from itertools import chain
 from pathlib import Path
 
 from kisiac import users
+from kisiac.commands import cmd_to_str, run_cmd
 from kisiac.common import (
     HostAgnosticPath,
     UserError,
-    cmd_to_str,
     confirm_action,
     is_in_tmux_or_screen,
     log_msg,
     multiline_input,
     provide_password,
     read_stdin_and_return_to_interactive,
-    run_cmd,
 )
 from kisiac.config import Config
 from kisiac.encryption import EncryptionSetup
@@ -95,7 +93,7 @@ def run_update_hooks(
     config = Config.get_instance()
     for hook in system_hooks:
         log_msg("Running system update hook", hook, host=host)
-        run_cmd(shlex.split(hook), host=host, sudo=True)
+        run_cmd([hook], host=host, sudo=True, shell_script=True)
     if user_hooks is not None:
         for user in config.users:
             for hook in user_hooks:
@@ -103,9 +101,10 @@ def run_update_hooks(
                     f"Running update hook for user {user.username}", hook, host=host
                 )
                 run_cmd(
-                    shlex.split(hook),
+                    [hook],
                     host=host,
                     user=user.username,
+                    shell_script=True,
                 )
 
 

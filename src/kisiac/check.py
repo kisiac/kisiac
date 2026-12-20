@@ -1,6 +1,7 @@
 import json
 
-from kisiac.common import UserError, exists_cmd, log_msg, run_cmd
+from kisiac.commands import exists_cmd, run_cmd
+from kisiac.common import UserError, log_msg
 from kisiac.filesystems import DeviceInfos
 from kisiac.lvm import LVMSetup
 

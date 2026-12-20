@@ -9,7 +9,8 @@ from typing import Any, Self
 
 from humanfriendly import parse_size
 
-from kisiac.common import UserError, check_type, exists_cmd, run_cmd
+from kisiac.commands import exists_cmd, run_cmd
+from kisiac.common import UserError, check_type
 
 CRYPT_PREFIX = "crypt_"
 VGS_DEVICE_REPORT_RE = re.compile(r"^(?P<device>.+)\((?P<info>.+)\)$")

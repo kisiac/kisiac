@@ -1,13 +1,11 @@
+from itertools import groupby
 import re
 from collections import defaultdict
 from dataclasses import dataclass
 from enum import StrEnum
 
-from kisiac.common import (
-    check_type,
-    exists_cmd,
-    run_cmd,
-)
+from kisiac.commands import exists_cmd, run_cmd
+from kisiac.common import check_type
 from kisiac.config import Config
 from kisiac.runtime_settings import UpdateHostSettings
 
@@ -25,7 +23,7 @@ default_system_software = [
 
 
 software_spec_re = re.compile(
-    r"^(?P<action>remove:)?(?P<system>(flatpak|snap):)?(?P<pkg>.+)$"
+    r"^(?P<action>remove:)?(?P<system>(flatpak|snap):)?((?P<repo>[^:]+):)?(?P<pkg>.+)$"
 )
 
 
@@ -45,6 +43,11 @@ class SystemPackage:
     pkg_system: PackageSystem
     name: str
     action: PackageAction
+    repo: str | None = None
+
+    @classmethod
+    def names(cls, pkgs: list["SystemPackage"]) -> list[str]:
+        return [pkg.name for pkg in pkgs]
 
 
 def parse_software_spec(spec: str):
@@ -57,6 +60,7 @@ def parse_software_spec(spec: str):
         PackageAction.INSTALL if match.group("action") is None else PackageAction.REMOVE
     )
     system = match.group("system")
+    repo = match.group("repo")
     pkg = match.group("pkg")
     match system:
         case "snap:":
@@ -66,7 +70,7 @@ def parse_software_spec(spec: str):
         case _:
             pkg_system = PackageSystem.APT
 
-    return SystemPackage(pkg_system=pkg_system, name=pkg, action=action)
+    return SystemPackage(pkg_system=pkg_system, name=pkg, action=action, repo=repo)
 
 
 def update_system_packages(host: str) -> None:
@@ -79,13 +83,13 @@ def update_system_packages(host: str) -> None:
     for spec in set(Config.get_instance().system_software + default_system_software):
         pkg = parse_software_spec(spec)
         if pkg.action == PackageAction.INSTALL:
-            software[pkg.pkg_system].append(pkg.name)
+            software[pkg.pkg_system].append(pkg)
         elif pkg.action == PackageAction.REMOVE:
-            software_to_remove[pkg.pkg_system].append(pkg.name)
+            software_to_remove[pkg.pkg_system].append(pkg)
 
     if pkgs := software.get(PackageSystem.APT):
         run_cmd(
-            ["apt-get", "--yes", "install", *pkgs],
+            ["apt-get", "--yes", "install", *SystemPackage.names(pkgs)],
             sudo=True,
             host=host,
         )
@@ -93,7 +97,7 @@ def update_system_packages(host: str) -> None:
     if pkgs := software.get(PackageSystem.SNAP):
         if not exists_cmd("snap", host=host, sudo=True):
             run_cmd(["apt-get", "--yes", "install", "snapd"], sudo=True, host=host)
-        run_cmd(["snap", "install", *pkgs], sudo=True, host=host)
+        run_cmd(["snap", "install", *SystemPackage.names(pkgs)], sudo=True, host=host)
 
     if pkgs := software.get(PackageSystem.FLATPAK):
         if not exists_cmd("flatpak", host=host, sudo=True):
@@ -109,17 +113,19 @@ def update_system_packages(host: str) -> None:
             sudo=True,
             host=host,
         )
-        run_cmd(["flatpak", "install", "--or-update", "-y", *pkgs], sudo=True, host=host)
+        for repo, repo_pkgs in groupby(pkgs, key=lambda x: x.repo):
+            repo = [repo] if repo else []
+            run_cmd(["flatpak", "install", "--or-update", "-y", *repo, *SystemPackage.names(repo_pkgs)], sudo=True, host=host)
 
     if pkgs := software_to_remove.get(PackageSystem.APT):
         run_cmd(
-            ["apt-get", "--yes", "remove", *pkgs],
+            ["apt-get", "--yes", "remove", *SystemPackage.names(pkgs)],
             sudo=True,
             host=host,
         )
 
     if pkgs := software_to_remove.get(PackageSystem.SNAP):
-        run_cmd(["snap", "remove", *pkgs], sudo=True, host=host)
+        run_cmd(["snap", "remove", *SystemPackage.names(pkgs)], sudo=True, host=host)
 
     if pkgs := software_to_remove.get(PackageSystem.FLATPAK):
-        run_cmd(["flatpak", "uninstall", "-y", *pkgs], sudo=True, host=host)
+        run_cmd(["flatpak", "uninstall", "-y", *SystemPackage.names(pkgs)], sudo=True, host=host)

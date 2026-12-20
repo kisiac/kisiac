@@ -1,7 +1,8 @@
 import grp
 import pwd
 
-from kisiac.common import HostAgnosticPath, log_msg, run_cmd
+from kisiac.commands import run_cmd
+from kisiac.common import HostAgnosticPath, log_msg
 from kisiac.config import Config
 
 

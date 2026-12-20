@@ -35,6 +35,6 @@ def test_flatpak_installs_register_flathub_remote(monkeypatch) -> None:
         "flathub",
         "https://dl.flathub.org/repo/flathub.flatpakrepo",
     ]
-    install = ["flatpak", "install", "-y", "org.gnome.Calculator"]
+    install = ["flatpak", "install", "--or-update", "-y", "org.gnome.Calculator"]
     assert remote_add in commands
     assert commands.index(remote_add) < commands.index(install)

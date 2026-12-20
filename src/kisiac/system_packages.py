@@ -1,8 +1,8 @@
-from itertools import groupby
 import re
 from collections import defaultdict
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import groupby
 
 from kisiac.commands import exists_cmd, run_cmd
 from kisiac.common import check_type

@@ -12,7 +12,7 @@ _sudo_auth_error = "\nkisiac: sudo authentication failed\n"
 
 
 def cmd_to_str(*cmds: Sequence[str | Path]) -> str:
-    return "\n".join(" ".join(str(cmd)) for cmd in cmds)
+    return "\n".join(" ".join(str(item) for item in cmd) for cmd in cmds)
 
 
 class _CommandFormatter(ABC):

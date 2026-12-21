@@ -4,10 +4,13 @@ from functools import partial
 from itertools import chain
 from pathlib import Path
 
+from jinja2 import Template
+
 from kisiac import users
 from kisiac.commands import cmd_to_str, run_cmd
 from kisiac.common import (
     HostAgnosticPath,
+    Redactor,
     UserError,
     confirm_action,
     is_in_tmux_or_screen,
@@ -52,7 +55,7 @@ def update_host(host: str) -> None:
     run_update_hooks(host, system_hooks=config.system_pre_update_hooks)
 
     for file in config.files.get_files(user=None):
-        log_msg("Updating system file", file.target_path, host=host)
+        log_msg("Updating system file", file.target_path, host=host, redactor=file.redactor)
         file.write(overwrite_existing=True, host=host, sudo=True)
         file.chmod(host, "u+r", "g+r", "o+r")
 
@@ -69,7 +72,7 @@ def update_host(host: str) -> None:
     users.setup_users(host=host)
     for user in config.users:
         for file in config.files.get_files(user.username):
-            log_msg("Updating user file", file.target_path, host=host)
+            log_msg("Updating user file", file.target_path, host=host, redactor=file.redactor)
             # If the user already has the files, we leave him the new file as a
             # template next to the actual file, with the suffix '.updated'.
             user.fix_permissions(
@@ -91,20 +94,31 @@ def run_update_hooks(
     host: str, system_hooks: list[str], user_hooks: list[str] | None = None
 ) -> None:
     config = Config.get_instance()
+
+    vars = config.vars
+
     for hook in system_hooks:
-        log_msg("Running system update hook", hook, host=host)
-        run_cmd([hook], host=host, sudo=True, shell_script=True)
+        log_msg("Running system update hook:", host=host)
+        run_cmd(
+            [Template(hook).render(vars)],
+            host=host,
+            sudo=True,
+            shell_script=True,
+            redactor=Redactor(vars.values()),
+        )
     if user_hooks is not None:
         for user in config.users:
+            user_vars = dict(vars) | config.user_vars(user.username)
             for hook in user_hooks:
                 log_msg(
-                    f"Running update hook for user {user.username}", hook, host=host
+                    f"Running update hook for user {user.username}", host=host
                 )
                 run_cmd(
-                    [hook],
+                    [Template(hook).render(user_vars)],
                     host=host,
                     user=user.username,
                     shell_script=True,
+                    redactor=Redactor(user_vars.values()),
                 )
 
 

@@ -17,6 +17,7 @@ from yte.exceptions import YteError
 
 from kisiac.common import (
     HostAgnosticPath,
+    Redactor,
     Singleton,
     UserError,
     UserSet,
@@ -138,6 +139,7 @@ class Permissions:
 class File:
     target_path: Path
     content: str
+    redactor: Redactor
 
     def write(self, overwrite_existing: bool, host: str, sudo: bool) -> Sequence[Path]:
         target_path = HostAgnosticPath(self.target_path, host=host, sudo=sudo)
@@ -230,11 +232,13 @@ class Files:
         if user is not None:
             file_type = "user_files"
             vars = dict(self.vars) | self.user_vars(user)
+            redactor = Redactor(vars.values())
             prefix = Path(f"~{user}")
             user_msg = f" for user {user}"
         else:
             file_type = "system_files"
             vars = self.vars
+            redactor = Redactor(vars.values())
             prefix = Path("/")
             user_msg = ""
 
@@ -251,7 +255,7 @@ class Files:
                 infrastructure_name_len=infrastructure_name_len,
                 messages=Config.get_instance().messages,
             )
-            yield File(target_path=Path("/etc/profile.d/kisiac.sh"), content=content)
+            yield File(target_path=Path("/etc/profile.d/kisiac.sh"), content=content, redactor=redactor)
 
         for host in self.host_stack():
             collection = host / file_type
@@ -288,7 +292,7 @@ class Files:
                         with open(base / f, "r") as content:
                             content = content.read()
 
-                    yield File(prefix / (base / f).relative_to(collection), content)
+                    yield File(prefix / (base / f).relative_to(collection), content, redactor=redactor)
 
 
 @dataclass
@@ -389,7 +393,9 @@ class Config(Singleton):
         return vars
 
     def user_vars(self, user: str) -> dict[str, Any]:
-        return self.get("users", default={}).get(user, {}).get("vars", {})
+        vars = self.get("users", default={}).get(user, {}).get("vars", {})
+        check_type(f"user {user} vars", vars, dict)
+        return vars
 
     @property
     def infrastructure(self) -> str | None:

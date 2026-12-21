@@ -6,6 +6,7 @@ import pytest
 
 from kisiac import commands
 from kisiac.common import HostAgnosticPath, UserError
+from kisiac.config import File
 from kisiac.runtime_settings import GlobalSettings, SudoMode
 
 
@@ -116,3 +117,55 @@ def test_remote_path_uses_command_module(monkeypatch) -> None:
             },
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("host", "sudo", "sudo_mode"),
+    [
+        ("localhost", True, SudoMode.no_prompt),
+        ("remote", False, SudoMode.no_prompt),
+        ("remote", True, SudoMode.prompt),
+        ("remote", True, SudoMode.no_prompt),
+    ],
+)
+@pytest.mark.parametrize("existing", [False, True])
+def test_file_content_is_not_logged(
+    tmp_path, monkeypatch, capsys, host, sudo, sudo_mode, existing
+):
+    sudo_executable = tmp_path / "sudo"
+    sudo_executable.write_text(
+        "#!/bin/bash\n"
+        'if [ "$1" = "-S" ]; then read -r password; exit 0; fi\n'
+        'if [ "$1" = "-n" ]; then shift; fi\n'
+        'exec "$@"\n'
+    )
+    sudo_executable.chmod(0o755)
+    ssh = tmp_path / "ssh"
+    ssh.write_text('#!/bin/bash\nexec bash -c "$2"\n')
+    ssh.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(
+        GlobalSettings,
+        "get_instance",
+        lambda: SimpleNamespace(sudo_mode=sudo_mode),
+    )
+    monkeypatch.setattr(commands, "_sudo_passwords", {})
+    monkeypatch.setattr(commands, "provide_password", lambda *args, **kwargs: "test")
+
+    target = tmp_path / "managed file's config"
+    old_content = "old-private-content\n"
+    new_content = "new-private-content\n"
+    if existing:
+        target.write_text(old_content)
+
+    File(target_path=target, content=new_content).write(
+        overwrite_existing=True, host=host, sudo=sudo
+    )
+
+    assert target.read_text() == new_content
+    captured = capsys.readouterr()
+    logs = captured.out + captured.err
+    assert "Running command" in logs
+    assert str(target) in logs
+    assert old_content.strip() not in logs
+    assert new_content.strip() not in logs

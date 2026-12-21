@@ -55,7 +55,7 @@ def update_host(host: str) -> None:
     run_update_hooks(host, system_hooks=config.system_pre_update_hooks)
 
     for file in config.files.get_files(user=None):
-        log_msg("Updating system file", file.target_path, host=host, redactor=file.redactor)
+        log_msg("Updating system file", file.target_path, host=host)
         file.write(overwrite_existing=True, host=host, sudo=True)
         file.chmod(host, "u+r", "g+r", "o+r")
 
@@ -72,7 +72,7 @@ def update_host(host: str) -> None:
     users.setup_users(host=host)
     for user in config.users:
         for file in config.files.get_files(user.username):
-            log_msg("Updating user file", file.target_path, host=host, redactor=file.redactor)
+            log_msg("Updating user file", file.target_path, host=host)
             # If the user already has the files, we leave him the new file as a
             # template next to the actual file, with the suffix '.updated'.
             user.fix_permissions(
@@ -110,9 +110,7 @@ def run_update_hooks(
         for user in config.users:
             user_vars = dict(vars) | config.user_vars(user.username)
             for hook in user_hooks:
-                log_msg(
-                    f"Running update hook for user {user.username}", host=host
-                )
+                log_msg(f"Running update hook for user {user.username}", host=host)
                 run_cmd(
                     [Template(hook).render(user_vars)],
                     host=host,

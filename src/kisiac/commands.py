@@ -12,7 +12,7 @@ _sudo_auth_error = "\nkisiac: sudo authentication failed\n"
 
 
 def cmd_to_str(*cmds: Sequence[str | Path]) -> str:
-    return "\n".join(" ".join(cmd) for cmd in cmds)
+    return "\n".join(" ".join(str(cmd)) for cmd in cmds)
 
 
 class _CommandFormatter(ABC):
@@ -80,10 +80,8 @@ class _ArgumentCommandFormatter(_CommandFormatter):
     def remote_command(
         self, host: str, cmd: Sequence[str], sudo: bool, prompt_for_sudo: bool
     ) -> Sequence[str]:
-        if prompt_for_sudo:
+        if sudo or prompt_for_sudo:
             return ["ssh", host, shlex.join(cmd)]
-        if sudo:
-            return ["ssh", host, f"sudo bash -c '{' '.join(cmd)}'"]
         return ["ssh", host, " ".join(cmd)]
 
 
@@ -128,7 +126,7 @@ def run_cmd(
     user_error_msg: str = "",
     check: bool = True,
     shell_script: bool = False,
-    redactor: Redactor | None = None
+    redactor: Redactor | None = None,
 ) -> sp.CompletedProcess[str]:
     """Run a command; shell_script treats its single item as a Bash script."""
     redactor = redactor or Redactor()
@@ -180,7 +178,9 @@ def run_cmd(
             if not err:
                 err = e.stdout
             raise UserError(
-                redactor.redact(f"{user_error_msg}Error occurred while running command: {err}")
+                redactor.redact(
+                    f"{user_error_msg}Error occurred while running command: {err}"
+                )
             ) from e
         else:
             raise

@@ -14,7 +14,9 @@ cache = Path("~/.cache/kisiac").expanduser()
 
 class Redactor:
     def __init__(self, redact: Iterable[Any] | None = None) -> None:
-        values = sorted((str(value) for value in redact or () if value), key=len, reverse=True)
+        values = sorted(
+            (str(value) for value in redact or () if value), key=len, reverse=True
+        )
         self.redact_re = (
             re.compile("|".join(re.escape(value) for value in values))
             if values
@@ -138,7 +140,9 @@ def read_stdin_and_return_to_interactive() -> str:
     return content
 
 
-def log_msg(*msgs: Any, host: str | None = None, redactor: Redactor | None = None) -> None:
+def log_msg(
+    *msgs: Any, host: str | None = None, redactor: Redactor | None = None
+) -> None:
     ann_msgs = list(msgs)
     if host is not None:
         ann_msgs = [f"[{host}]", *msgs]

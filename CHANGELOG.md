@@ -7,6 +7,19 @@
   stored on disk. In non-interactive mode, provide it via
   `KISIAC_SUDO_PASSWORD`. This requires sudo credential caching to be enabled.
 
+## [2.5.0](https://github.com/kisiac/kisiac/compare/v2.4.2...v2.5.0) (2026-12-22)
+
+
+### Features
+
+* templating in hooks and redact vars in logging ([#52](https://github.com/kisiac/kisiac/issues/52)) ([442e540](https://github.com/kisiac/kisiac/commit/442e54088771c5c85e2686da2527ac6b9e955260))
+
+
+### Bug Fixes
+
+* allow script commands (for update hooks) ([8c6f7e8](https://github.com/kisiac/kisiac/commit/8c6f7e85fd03847931d6cef6b8e217b7ce67963d))
+* flatpak install or update (if present) ([38b8345](https://github.com/kisiac/kisiac/commit/38b83456981566e12e1845025f6e341f71fcbf56))
+
 ## [2.4.2](https://github.com/kisiac/kisiac/compare/v2.4.1...v2.4.2) (2026-12-02)
 
 

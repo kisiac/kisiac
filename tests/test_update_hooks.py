@@ -33,11 +33,9 @@ def test_hooks_preserve_shell_script(
     monkeypatch.setattr(
         GlobalSettings, "get_instance", lambda: SimpleNamespace(sudo_mode=sudo_mode)
     )
-    monkeypatch.setattr(
-        update.Config,
-        "get_instance",
-        lambda: SimpleNamespace(users=[SimpleNamespace(username="alice")]),
-    )
+    config = update.Config.__new__(update.Config)
+    config._config = {"users": {"alice": {}}}
+    monkeypatch.setattr(update.Config, "get_instance", lambda: config)
 
     output = shlex.quote(str(tmp_path / "output"))
     hook = (
@@ -54,3 +52,58 @@ def test_hooks_preserve_shell_script(
     assert (tmp_path / "output").read_text() == (
         'hello world\n$HOME; "literal"\n' + ("alice\n" if user_hook else "system\n")
     )
+
+
+def test_hooks_render_variables_and_redact_logs(tmp_path, monkeypatch, capsys) -> None:
+    sudo = tmp_path / "sudo"
+    sudo.write_text('#!/bin/bash\nif [ "$1" = "-u" ]; then shift 2; fi\nexec "$@"\n')
+    sudo.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(
+        GlobalSettings,
+        "get_instance",
+        lambda: SimpleNamespace(sudo_mode=SudoMode.no_prompt),
+    )
+    config = update.Config.__new__(update.Config)
+    config._config = {
+        "vars": {
+            "global_value": "global-secret",
+            "shared_value": "system-secret",
+            "number_value": 918273,
+            "empty_value": "",
+        },
+        "users": {
+            "alice": {
+                "vars": {
+                    "shared_value": "alice-secret",
+                    "user_value": "alice-private",
+                }
+            }
+        },
+    }
+    monkeypatch.setattr(update.Config, "get_instance", lambda: config)
+
+    system_output = tmp_path / "system"
+    user_output = tmp_path / "user"
+    system_hook = (
+        "printf '%s\\n' '{{ global_value }}|{{ shared_value }}|{{ number_value }}' > "
+        + shlex.quote(str(system_output))
+    )
+    user_hook = (
+        "printf '%s\\n' '{{ global_value }}|{{ shared_value }}|{{ user_value }}' > "
+        + shlex.quote(str(user_output))
+    )
+    update.run_update_hooks("localhost", [system_hook], [user_hook])
+
+    assert system_output.read_text() == "global-secret|system-secret|918273\n"
+    assert user_output.read_text() == "global-secret|alice-secret|alice-private\n"
+    logs = capsys.readouterr().err
+    assert logs.count("Running command") == 2
+    for secret in (
+        "global-secret",
+        "system-secret",
+        "918273",
+        "alice-secret",
+        "alice-private",
+    ):
+        assert secret not in logs

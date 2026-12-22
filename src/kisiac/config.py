@@ -168,8 +168,7 @@ class Files:
         self.repo_cache = cache / cache_address
         log_msg(f"Config repo cache: {self.repo_cache}")
         self.infrastructure = config.infrastructure
-        self.vars = config.vars
-        self.user_vars = config.user_vars
+        self.config = config
         self._provided_status = {}
 
         if not self.repo_cache.exists():
@@ -229,12 +228,12 @@ class Files:
     def get_files(self, user: str | None) -> Iterable[File]:
         if user is not None:
             file_type = "user_files"
-            vars = dict(self.vars) | self.user_vars(user)
+            vars = dict(self.config.vars) | self.config.user_vars(user)
             prefix = Path(f"~{user}")
             user_msg = f" for user {user}"
         else:
             file_type = "system_files"
-            vars = self.vars
+            vars = self.config.vars
             prefix = Path("/")
             user_msg = ""
 
@@ -260,21 +259,22 @@ class Files:
                 autoescape=jinja2.select_autoescape(),
             )
             for base, _, files in (collection).walk():
-                for f in files:
-                    filepath_msg = (base / f).relative_to(self.repo_cache)
+                for filename in files:
+                    filepath_msg = (base / filename).relative_to(self.repo_cache)
                     log_msg("Processing file", filepath_msg)
-                    if f.endswith(".j2"):
+                    if filename.endswith(".j2"):
                         try:
-                            content = templates.get_template(str(base / f)).render(
+                            content = templates.get_template(str((base / filename).relative_to(host))).render(
                                 **vars
                             )
                         except jinja2.TemplateError as e:
                             raise UserError(
                                 f"Error processing template {filepath_msg}{user_msg}: {e}"
                             )
-                    elif f.endswith(".yaml"):
+                        filename = filename.removesuffix(".j2")
+                    elif filename.endswith(".yaml"):
                         try:
-                            with open(base / f, "r") as fileobj:
+                            with open(base / filename, "r") as fileobj:
                                 content = yte.process_yaml(
                                     fileobj, variables=vars, require_use_yte=True
                                 )
@@ -285,10 +285,10 @@ class Files:
                         assert content is not None
                         content = yaml.dump(content, indent=2)
                     else:
-                        with open(base / f, "r") as content:
+                        with open(base / filename, "r") as content:
                             content = content.read()
 
-                    yield File(prefix / (base / f).relative_to(collection), content)
+                    yield File(prefix / (base / filename).relative_to(collection), content)
 
 
 @dataclass
@@ -389,7 +389,9 @@ class Config(Singleton):
         return vars
 
     def user_vars(self, user: str) -> dict[str, Any]:
-        return self.get("users", default={}).get(user, {}).get("vars", {})
+        vars = self.get("users", default={}).get(user, {}).get("vars", {})
+        check_type(f"user {user} vars", vars, dict)
+        return vars
 
     @property
     def infrastructure(self) -> str | None:

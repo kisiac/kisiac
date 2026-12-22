@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess as sp
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -9,6 +10,23 @@ from typing import Any, Self
 import inquirer
 
 cache = Path("~/.cache/kisiac").expanduser()
+
+
+class Redactor:
+    def __init__(self, redact: Iterable[Any] | None = None) -> None:
+        values = sorted(
+            (str(value) for value in redact or () if value), key=len, reverse=True
+        )
+        self.redact_re = (
+            re.compile("|".join(re.escape(value) for value in values))
+            if values
+            else None
+        )
+
+    def redact(self, text: str) -> str:
+        if self.redact_re is None:
+            return text
+        return self.redact_re.sub("****", text)
 
 
 class UserSet(StrEnum):
@@ -122,10 +140,14 @@ def read_stdin_and_return_to_interactive() -> str:
     return content
 
 
-def log_msg(*msgs: Any, host: str | None = None) -> None:
+def log_msg(
+    *msgs: Any, host: str | None = None, redactor: Redactor | None = None
+) -> None:
     ann_msgs = list(msgs)
     if host is not None:
         ann_msgs = [f"[{host}]", *msgs]
+    if redactor is not None:
+        ann_msgs = [redactor.redact(str(msg)) for msg in ann_msgs]
     print(" ".join(map(str, ann_msgs)), file=sys.stderr)
 
 

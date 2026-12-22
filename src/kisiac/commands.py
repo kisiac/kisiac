@@ -5,14 +5,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from kisiac.common import UserError, log_msg, provide_password
+from kisiac.common import Redactor, UserError, log_msg, provide_password
 
 _sudo_passwords: dict[str, str] = {}
 _sudo_auth_error = "\nkisiac: sudo authentication failed\n"
 
 
 def cmd_to_str(*cmds: Sequence[str | Path]) -> str:
-    return "\n".join(" ".join(map(str, cmd)) for cmd in cmds)
+    return "\n".join(" ".join(str(item) for item in cmd) for cmd in cmds)
 
 
 class _CommandFormatter(ABC):
@@ -80,10 +80,8 @@ class _ArgumentCommandFormatter(_CommandFormatter):
     def remote_command(
         self, host: str, cmd: Sequence[str], sudo: bool, prompt_for_sudo: bool
     ) -> Sequence[str]:
-        if prompt_for_sudo:
+        if sudo or prompt_for_sudo:
             return ["ssh", host, shlex.join(cmd)]
-        if sudo:
-            return ["ssh", host, f"sudo bash -c '{' '.join(cmd)}'"]
         return ["ssh", host, " ".join(cmd)]
 
 
@@ -128,8 +126,10 @@ def run_cmd(
     user_error_msg: str = "",
     check: bool = True,
     shell_script: bool = False,
+    redactor: Redactor | None = None,
 ) -> sp.CompletedProcess[str]:
     """Run a command; shell_script treats its single item as a Bash script."""
+    redactor = redactor or Redactor()
 
     if shell_script:
         formatter: _CommandFormatter = _ShellScriptFormatter(cmd)
@@ -149,7 +149,7 @@ def run_cmd(
     if prompt_for_sudo:
         input = _sudo_input(host, input)
     postprocesed_cmd = formatter.format(host, sudo, prompt_for_sudo, user)
-    log_msg("Running command", cmd_to_str(cmd), host=host)
+    log_msg("Running command", cmd_to_str(cmd), host=host, redactor=redactor)
     try:
         result = sp.run(
             postprocesed_cmd,
@@ -178,7 +178,9 @@ def run_cmd(
             if not err:
                 err = e.stdout
             raise UserError(
-                f"{user_error_msg}Error occurred while running command '{' '.join(postprocesed_cmd)}': {err}"
+                redactor.redact(
+                    f"{user_error_msg}Error occurred while running command: {err}"
+                )
             ) from e
         else:
             raise

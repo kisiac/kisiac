@@ -1,3 +1,6 @@
+vars:
+  bar: baz
+
 users:
   jkoester:
     ssh_pub_key: ssh-rsa AAAdummy
@@ -20,7 +23,7 @@ system_pre_update_hooks:
   - echo test
 
 system_post_update_hooks:
-  - echo test
+  - echo {{ bar }}
 
 user_software:
   - pkg: snakemake
